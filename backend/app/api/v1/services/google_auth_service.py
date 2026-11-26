@@ -23,6 +23,7 @@ import structlog
 
 from fastapi import HTTPException, Request, Response, status
 
+from app.utils.email_policy import require_permanent_email
 from app.api.v1.models.models import SecurityEventType, User, UserRole
 from app.api.v1.repositories.user_repository import (
     DeviceRepository,
@@ -250,6 +251,7 @@ class GoogleAuthService:
                 )
             return existing, False
 
+        require_permanent_email(email)
         if date_of_birth is None or not is_adult(date_of_birth):
             raise HTTPException(status_code=422, detail="A date of birth confirming you are at least 18 is required to register. Start signup again with your date of birth.")
 

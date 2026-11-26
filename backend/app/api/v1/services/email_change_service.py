@@ -5,6 +5,7 @@ from fastapi import HTTPException
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 
+from app.utils.email_policy import require_permanent_email
 from app.api.v1.models.models import User
 from app.core.security import generate_otp, verify_otp
 from app.workers.tasks import send_email_change_code
@@ -24,6 +25,7 @@ class EmailChangeService:
             .with_for_update().execution_options(populate_existing=True))).scalar_one()
 
     async def available(self, email):
+        require_permanent_email(email)
         if (await self.db.execute(select(User.id).where(User.email == email))).scalar_one_or_none():
             raise HTTPException(409, "That email address is unavailable.")
 

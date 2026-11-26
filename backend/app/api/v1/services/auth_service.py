@@ -12,6 +12,7 @@ from user_agents import parse as parse_ua
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 
+from app.utils.email_policy import require_permanent_email
 from app.api.v1.models.models import (
     SecurityEventType,
     User,
@@ -107,6 +108,7 @@ class AuthService:
         Create a new user account and send OTP verification email.
         Raises 409 if email (or phone number, if provided) already exists.
         """
+        require_permanent_email(email)
         if await self._users.email_exists(email):
             raise HTTPException(
                 status_code=status.HTTP_409_CONFLICT,
