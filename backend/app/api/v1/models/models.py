@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import uuid
-from datetime import datetime
+from datetime import date, datetime
 from typing import Optional
 
 from sqlalchemy import (
@@ -475,6 +475,13 @@ class Listing(Base):
         Index("ix_listings_created", "created_at"),
         Index("ix_listings_owner", "owner_id"),
     )
+
+
+class ListingDailyViews(Base):
+    __tablename__ = "listing_daily_views"
+    listing_id: Mapped[str] = mapped_column(ForeignKey("listings.id", ondelete="CASCADE"), primary_key=True)
+    day: Mapped[date] = mapped_column(primary_key=True)
+    views: Mapped[int] = mapped_column(Integer, nullable=False)
 
 
 class ListingImage(Base):

@@ -4,9 +4,10 @@ from datetime import datetime, timezone
 from typing import Optional
 
 from sqlalchemy import and_, asc, desc, func, or_, select, update
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import selectinload
 
-from app.api.v1.models.models import GenderPreference, Listing, ListingImage, PropertyType, User
+from app.api.v1.models.models import GenderPreference, Listing, ListingDailyViews, ListingImage, PropertyType, User
 from app.api.v1.repositories.base import BaseRepository
 from app.api.v1.schemas.schemas import ListingSearchParams
 
@@ -119,6 +120,12 @@ class ListingRepository(BaseRepository[Listing]):
             .where(Listing.id == listing_id)
             .values(view_count=Listing.view_count + 1)
         )
+
+        daily = insert(ListingDailyViews).values(listing_id=listing_id, day=datetime.now(timezone.utc).date(), views=1)
+        await self.db.execute(daily.on_conflict_do_update(
+            index_elements=[ListingDailyViews.listing_id, ListingDailyViews.day],
+            set_={"views": ListingDailyViews.views + 1},
+        ))
 
     async def get_user_listings(
         self, owner_id: str, *, include_deleted: bool = False

@@ -1,3 +1,4 @@
+from datetime import date, datetime, timezone
 from fastapi import Response, APIRouter, File, HTTPException, Query, Request, UploadFile, status
 from sqlalchemy import func, select
 
@@ -122,6 +123,23 @@ async def save_listing_draft(body: ListingDraftRequest, current_user: CurrentUse
     await db.flush()
     response.headers["Cache-Control"] = "no-store"
     return body
+
+
+@router.get("/analytics", summary="Seven-day performance report for the signed-in lister")
+async def listing_analytics(current_user: CurrentUser, db: DbDep, response: Response, end_date: date | None = None, listing_id: str | None = Query(default=None, min_length=1, max_length=36)):
+    from app.api.v1.services.listing_analytics import weekly_report
+
+    if current_user.role not in (UserRole.LISTER, UserRole.ADMIN):
+        raise HTTPException(status_code=403, detail="Only listers may access listing analytics.")
+    today = datetime.now(timezone.utc).date()
+    end = end_date or today
+    if end > today or end.year < 2000:
+        raise HTTPException(status_code=422, detail="Choose a report date between 2000 and today.")
+    response.headers["Cache-Control"] = "no-store"
+    report = await weekly_report(db, current_user.id, end, listing_id)
+    if listing_id and not report["properties"]:
+        raise HTTPException(status_code=404, detail="Listing not found.")
+    return report
 
 
 @router.get("/workspace-summary", summary="Lister conversation totals")
