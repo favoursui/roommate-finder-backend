@@ -167,6 +167,15 @@ async def profile_summary(current_user: CurrentUser, db: DbDep, response: Respon
         "Lifestyle preferences": all(prefs.get(key) for key in ("sleep_schedule", "cleanliness", "noise_level", "guests", "smoking", "pets")),
         "Personal bio": bool(current_user.bio and current_user.bio.strip()),
     }
+    if current_user.role == UserRole.LISTER:
+        business = current_user.lister_profile or {}
+        sections = {
+            "Personal details": bool(current_user.display_name and current_user.phone_number),
+            "Lister type": bool(business.get("lister_type")),
+            "Property name": bool(business.get("property_name")),
+            "Profile photo": bool(current_user.avatar_url),
+            "Personal bio": bool(current_user.bio and current_user.bio.strip()),
+        }
     today = datetime.now(timezone.utc).date()
     dob = current_user.date_of_birth.date() if current_user.date_of_birth else None
     age = today.year - dob.year - ((today.month, today.day) < (dob.month, dob.day)) if dob else None
