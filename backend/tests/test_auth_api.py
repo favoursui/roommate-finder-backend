@@ -18,7 +18,7 @@ PASSWORD = "LocalTest123!"
 
 async def register(api):
     response = await api.client.post(f"{AUTH}/register", json={
-        "email": api.email, "password": PASSWORD, "date_of_birth": "2000-01-01", "role": "lister", "display_name": "API Test",
+        "email": api.email, "password": PASSWORD, "role": "lister", "display_name": "API Test",
     })
     assert response.status_code == 201, response.text
     assert response.json()["role"] == "lister"
@@ -60,9 +60,9 @@ async def test_register_verify_login_refresh_logout(api):
 
 async def test_duplicate_registration_and_admin_role_rejected(api):
     await register(api)
-    response = await api.client.post(f"{AUTH}/register", json={"email": api.email, "password": PASSWORD, "date_of_birth": "2000-01-01"})
+    response = await api.client.post(f"{AUTH}/register", json={"email": api.email, "password": PASSWORD})
     assert response.status_code == 409
-    response = await api.client.post(f"{AUTH}/register", json={"email": api.email, "password": PASSWORD, "date_of_birth": "2000-01-01", "role": "admin"})
+    response = await api.client.post(f"{AUTH}/register", json={"email": api.email, "password": PASSWORD, "role": "admin"})
     assert response.status_code == 422
 
 
@@ -115,10 +115,10 @@ async def test_password_update_ends_all_existing_sessions(api, action):
     assert (await api.client.get(f"{AUTH}/session", headers=headers)).status_code == 204
 
 
-async def begin_google(api, monkeypatch, redirect=False, date_of_birth="2000-01-01", role="seeker"):
+async def begin_google(api, monkeypatch, redirect=False, role="seeker"):
     monkeypatch.setattr(settings, "GOOGLE_CLIENT_ID", "test-client")
     monkeypatch.setattr(settings, "GOOGLE_CLIENT_SECRET", "test-secret")
-    response = await api.client.get(f"{AUTH}/google" + ("/redirect" if redirect else ""), params={"date_of_birth": date_of_birth, "role": role} if date_of_birth else {})
+    response = await api.client.get(f"{AUTH}/google" + ("/redirect" if redirect else ""), params={"role": role})
     assert response.status_code == (302 if redirect else 200)
     url = response.headers["location"] if redirect else response.json()["auth_url"]
     state = parse_qs(urlparse(url).query)["state"][0]
@@ -234,7 +234,7 @@ async def test_otp_attempt_limit_persists_after_failed_requests(api, channel):
 @pytest.mark.parametrize("channel", ["email", "phone"])
 async def test_verification_session_and_resume_onboarding(api, role, channel):
     response = await api.client.post(f"{AUTH}/register", json={
-        "email": api.email, "password": PASSWORD, "date_of_birth": "2000-01-01", "role": role,
+        "email": api.email, "password": PASSWORD, "role": role,
     })
     assert response.status_code == 201, response.text
     user = response.json()
@@ -281,6 +281,10 @@ async def test_verification_session_and_resume_onboarding(api, role, channel):
     if role == "lister":
         details.update(phone_number="+234" + user["id"].split("-")[-1].zfill(10),
                        lister_profile={"lister_type": "property_owner", "property_name": "Test Property"})
+    assert profile.json()["date_of_birth"] is None
+    for invalid in (details, {**details, "date_of_birth": "2099-01-01"}):
+        assert (await api.client.post(endpoint, headers=headers, json=invalid)).status_code == 422
+    details["date_of_birth"] = "2000-01-01"
     completed = await api.client.post(endpoint, headers=headers, json=details)
     assert completed.status_code == 200, completed.text
     assert completed.json()["is_profile_complete"] is True
@@ -296,7 +300,7 @@ async def test_deleted_email_remains_reserved(api):
     async with api.sessions() as session:
         await session.execute(update(User).where(User.id == user['id']).values(is_deleted=True, is_active=False))
         await session.commit()
-    response = await api.client.post(f"{AUTH}/register", json={"email": api.email, "password": PASSWORD, "date_of_birth": "2000-01-01"})
+    response = await api.client.post(f"{AUTH}/register", json={"email": api.email, "password": PASSWORD})
     assert response.status_code == 409, response.text
     assert "already exists" in response.text
     assert "INSERT INTO" not in response.text
@@ -308,7 +312,7 @@ async def test_registration_duplicate_after_precheck(api, monkeypatch):
     deliveries = api.deliveries['send_otp_email'].call_count
     # Simulate another registration winning after the availability check.
     monkeypatch.setattr(UserRepository, 'email_exists', AsyncMock(return_value=False))
-    response = await api.client.post(f"{AUTH}/register", json={"email": api.email, "password": PASSWORD, "date_of_birth": "2000-01-01"})
+    response = await api.client.post(f"{AUTH}/register", json={"email": api.email, "password": PASSWORD})
     assert response.status_code == 409, response.text
     assert "already exists" in response.text
     assert "INSERT INTO" not in response.text

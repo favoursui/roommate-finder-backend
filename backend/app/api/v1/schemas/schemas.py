@@ -26,7 +26,7 @@ from app.api.v1.models.models import (
     UserGender,
     UserRole,
 )
-from app.utils.age import AdultBirthDate, validate_adult_birth_date
+from app.utils.age import calendar_date, validate_adult_birth_date
 
 T = TypeVar("T")
 
@@ -62,7 +62,6 @@ _PASSWORD_PATTERN = re.compile(
 
 class RegisterRequest(BaseModel):
     email: EmailStr
-    date_of_birth: AdultBirthDate
     password: str = Field(min_length=6, max_length=50)
     display_name: Optional[str] = Field(default=None, max_length=100)
     phone_number: Optional[str] = Field(default=None, max_length=20)
@@ -350,12 +349,17 @@ class CompleteProfileRequest(BaseModel):
     bio: Optional[str] = Field(default=None, max_length=1000)
     gender: Optional[UserGender] = None
     phone_number: Optional[str] = Field(default=None, pattern=r"^\+[1-9][0-9]{7,14}$")
-    date_of_birth: Optional[datetime] = None
+    date_of_birth: datetime
     seeker_preferences: Optional[SeekerPreferences] = None
     lister_profile: Optional[ListerProfile] = None
 
+    @field_validator("date_of_birth", mode="before")
+    @classmethod
+    def require_calendar_date(cls, value: object) -> object:
+        return calendar_date(value)
+
     @model_validator(mode="after")
-    def validate_seeker_details(self) -> "CompleteProfileRequest":
+    def validate_profile_details(self) -> "CompleteProfileRequest":
         if self.lister_profile is not None:
             if self.seeker_preferences is not None:
                 raise ValueError("Choose either seeker or lister profile details.")
@@ -363,12 +367,10 @@ class CompleteProfileRequest(BaseModel):
                 raise ValueError("Phone number is required.")
             if self.bio and len(self.bio) > 500:
                 raise ValueError("About you must be at most 500 characters.")
-        if self.date_of_birth:
-            validate_adult_birth_date(self.date_of_birth.date())
-            if self.date_of_birth.tzinfo is None:
-                self.date_of_birth = self.date_of_birth.replace(tzinfo=timezone.utc)
+        validate_adult_birth_date(self.date_of_birth.date())
+        self.date_of_birth = datetime.combine(self.date_of_birth.date(), datetime.min.time(), tzinfo=timezone.utc)
         if self.seeker_preferences is not None:
-            if not self.phone_number or not self.date_of_birth or self.gender is None:
+            if not self.phone_number or self.gender is None:
                 raise ValueError("Date of birth, gender and phone number are required.")
             if self.bio and len(self.bio) > 200:
                 raise ValueError("Short bio must be at most 200 characters.")

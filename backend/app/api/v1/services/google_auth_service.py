@@ -14,7 +14,7 @@ No password is stored for social-login users.
 from __future__ import annotations
 
 import secrets
-from datetime import date, datetime, time, timedelta, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Optional
 from urllib.parse import urlencode
 
@@ -34,7 +34,6 @@ from app.api.v1.repositories.user_repository import (
 )
 from app.api.v1.schemas.schemas import SocialLoginResponse, UserPublicResponse
 from app.core.config import settings
-from app.utils.age import is_adult
 from app.core.security import (
     create_access_token,
     generate_refresh_token,
@@ -69,7 +68,7 @@ class GoogleAuthService:
         self._redis = redis
 
     # Step 1: Generate Auth URL
-    async def get_auth_url(self, response: Response, *, date_of_birth: date | None = None, role: str = "seeker") -> str:
+    async def get_auth_url(self, response: Response, *, role: str | None = None) -> str:
         """
         Generate the Google OAuth2 authorization URL.
         A random state token is stored in Redis to prevent CSRF.
@@ -79,7 +78,7 @@ class GoogleAuthService:
         state = secrets.token_urlsafe(32)
 
         # Store state in Redis for 10 minutes
-        await self._redis.setex(f"oauth:state:{state}", 600, f"{role}:{date_of_birth.isoformat()}" if date_of_birth else "1")
+        await self._redis.setex(f"oauth:state:{state}", 600, role or "login")
         response.set_cookie(
             OAUTH_STATE_COOKIE, state, max_age=600, httponly=True,
             secure=not settings.is_development, samesite="lax", path=OAUTH_COOKIE_PATH,
@@ -122,10 +121,10 @@ class GoogleAuthService:
             raise HTTPException(status_code=400, detail="Invalid or expired OAuth state.")
         if isinstance(state_data, bytes):
             state_data = state_data.decode()
-        # States issued before role selection contained just the date.
-        role_name, _, state_data = state_data.rpartition(":")
-        role = UserRole(role_name or "seeker")
-        birth_date = date.fromisoformat(state_data) if state_data != "1" else None
+        # Older in-flight states may contain role:date, a date alone, or "1".
+        role = None
+        if state_data not in {"login", "1"}:
+            role = UserRole.LISTER if state_data.partition(":")[0] == "lister" else UserRole.SEEKER
 
         # Exchange code for Google tokens
         google_tokens = await self._exchange_code(code)
@@ -147,7 +146,7 @@ class GoogleAuthService:
             )
 
         # Find or create user
-        user, is_new = await self._get_or_create_user(email, profile, date_of_birth=birth_date, role=role)
+        user, is_new = await self._get_or_create_user(email, profile, role=role)
 
         # Issue our JWT tokens
         access_token = create_access_token(
@@ -233,7 +232,7 @@ class GoogleAuthService:
         return response.json()
 
     async def _get_or_create_user(
-        self, email: str, profile: dict, *, date_of_birth: date | None = None, role: UserRole = UserRole.SEEKER
+        self, email: str, profile: dict, *, role: UserRole | None = None
     ) -> tuple[User, bool]:
         """
         Find existing user by email or create a new one.
@@ -255,9 +254,9 @@ class GoogleAuthService:
                 )
             return existing, False
 
+        if role is None:
+            raise HTTPException(status_code=422, detail="Choose a role on the signup page to create an account.")
         require_permanent_email(email)
-        if date_of_birth is None or not is_adult(date_of_birth):
-            raise HTTPException(status_code=422, detail="A date of birth confirming you are at least 18 is required to register. Start signup again with your date of birth.")
 
         # Create new user — no password for social login users
         # A valid hash of an unknown random password keeps password verification
@@ -268,7 +267,6 @@ class GoogleAuthService:
             email=email,
             hashed_password=fake_hash,
             role=role,
-            date_of_birth=datetime.combine(date_of_birth, time.min, tzinfo=timezone.utc),
         )
 
         # Auto-activate — Google already verified the email
