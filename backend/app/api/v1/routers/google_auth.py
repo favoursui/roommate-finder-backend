@@ -22,8 +22,8 @@ from fastapi.responses import RedirectResponse
 
 from app.api.v1.dependencies import GoogleAuthServiceDep
 from app.api.v1.schemas.schemas import (
-    GoogleAuthURLResponse,
-    GoogleCallbackRequest,
+    OAuthURLResponse,
+    OAuthCallbackRequest,
     SocialLoginResponse,
 )
 from app.api.v1.services.google_auth_service import OAUTH_COOKIE_PATH, OAUTH_STATE_COOKIE
@@ -33,7 +33,7 @@ router = APIRouter(prefix="/auth/google", tags=["Google OAuth"])
 
 @router.get(
     "",
-    response_model=GoogleAuthURLResponse,
+    response_model=OAuthURLResponse,
     summary="Get Google OAuth authorization URL",
     description=(
         "Returns the Google consent screen URL. "
@@ -45,9 +45,9 @@ async def get_google_auth_url(
     response: Response,
     google_service: GoogleAuthServiceDep,
     role: Literal["seeker", "lister"] | None = None,
-) -> GoogleAuthURLResponse:
+) -> OAuthURLResponse:
     auth_url = await google_service.get_auth_url(response, role=role)
-    return GoogleAuthURLResponse(auth_url=auth_url)
+    return OAuthURLResponse(auth_url=auth_url)
 
 
 @router.get(
@@ -120,7 +120,7 @@ async def google_callback_redirect(
     },
 )
 async def google_callback_post(
-    body: GoogleCallbackRequest,
+    body: OAuthCallbackRequest,
     request: Request,
     response: Response,
     google_service: GoogleAuthServiceDep,

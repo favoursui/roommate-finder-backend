@@ -317,3 +317,64 @@ async def test_registration_duplicate_after_precheck(api, monkeypatch):
     assert "already exists" in response.text
     assert "INSERT INTO" not in response.text
     assert api.deliveries['send_otp_email'].call_count == deliveries
+
+
+async def test_apple_signup_login_and_callback_validation(api, monkeypatch):
+    import time
+
+    import httpx
+    import jwt
+    from cryptography.hazmat.primitives.asymmetric import rsa
+    from app.api.v1.services import apple_auth_service as apple
+
+    monkeypatch.setattr(settings, "APPLE_CLIENT_ID", "test.services.id")
+    monkeypatch.setattr(settings, "APPLE_CLIENT_SECRET", "test-client-secret")
+    monkeypatch.setattr(settings, "APPLE_REDIRECT_URI", "https://frontend.example/api/auth/apple/callback")
+    key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    monkeypatch.setattr(apple._signing_keys, "get_signing_key_from_jwt",
+                        lambda token: SimpleNamespace(key=key.public_key()))
+    claims = {"iss": apple.APPLE_ISSUER, "aud": settings.APPLE_CLIENT_ID, "sub": api.email,
+              "iat": int(time.time()), "exp": int(time.time()) + 600,
+              "email": api.email, "email_verified": "true"}
+    original_post = httpx.AsyncClient.post
+
+    async def token_post(client, url, **kwargs):
+        if url == apple.APPLE_ISSUER + "/auth/token":
+            assert kwargs["data"]["client_secret"] == settings.APPLE_CLIENT_SECRET
+            return httpx.Response(200, json={"id_token": jwt.encode(claims, key, algorithm="RS256")})
+        return await original_post(client, url, **kwargs)
+
+    monkeypatch.setattr(httpx.AsyncClient, "post", token_post)
+
+    async def start(role=None):
+        response = await api.client.get(f"{AUTH}/apple", params={"role": role} if role else {})
+        assert response.status_code == 200
+        query = parse_qs(urlparse(response.json()["auth_url"]).query)
+        assert query["response_mode"] == ["form_post"]
+        claims["nonce"] = query["nonce"][0]
+        return query["state"][0]
+
+    async def finish(state, cookie=None):
+        return await api.client.post(f"{AUTH}/apple/callback", json={"code": "test-code", "state": state},
+                                     headers={"Cookie": f"{apple.APPLE_COOKIE}={cookie or state}"})
+
+    assert (await finish(await start())).status_code == 422
+    state = await start("lister")
+    assert (await finish(state, "wrong-cookie")).status_code == 400
+    claims["nonce"] = "wrong-nonce"
+    assert (await finish(state)).status_code == 400
+    state = await start("lister")
+    claims["aud"] = "another-app"
+    assert (await finish(state)).status_code == 400
+    claims["aud"] = settings.APPLE_CLIENT_ID
+    state = await start("lister")
+    signup = await finish(state)
+    assert signup.status_code == 200, signup.text
+    assert signup.json()["user"]["role"] == "lister"
+    assert signup.json()["user"]["is_profile_complete"] is False
+    assert (await finish(state)).status_code == 400
+    del claims["email"]
+    login_result = await finish(await start())
+    assert login_result.status_code == 200, login_result.text
+    assert login_result.json()["user"]["id"] == signup.json()["user"]["id"]
+    assert login_result.json()["is_new_user"] is False

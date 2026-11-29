@@ -125,6 +125,10 @@ class Settings(BaseSettings):
     #  Frontend
     FRONTEND_URL: str = "http://localhost:3000"
 
+    APPLE_CLIENT_ID: str = ""
+    APPLE_CLIENT_SECRET: str = ""
+    APPLE_REDIRECT_URI: str = ""
+
     #  Google OAuth
     GOOGLE_CLIENT_ID: str = ""
     GOOGLE_CLIENT_SECRET: str = ""

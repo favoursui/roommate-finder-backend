@@ -22,6 +22,12 @@ class UserRepository(BaseRepository[User]):
     model = User
 
     #  Lookups 
+    async def get_by_apple_subject(self, subject: str) -> Optional[User]:
+        return await self.db.scalar(select(User).where(User.apple_subject == subject))
+
+    async def lock_by_email(self, email: str) -> Optional[User]:
+        return await self.db.scalar(select(User).where(User.email == email).with_for_update())
+
     async def get_by_email(self, email: str) -> Optional[User]:
         result = await self.db.execute(
             select(User).where(User.email == email, User.is_deleted == False)  # noqa: E712

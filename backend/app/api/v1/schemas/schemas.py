@@ -794,11 +794,11 @@ class ResetPasswordRequest(BaseModel):
 
 # GOOGLE OAUTH SCHEMAS
 
-class GoogleAuthURLResponse(BaseModel):
+class OAuthURLResponse(BaseModel):
     auth_url: str
 
 
-class GoogleCallbackRequest(BaseModel):
+class OAuthCallbackRequest(BaseModel):
     """Code exchange using state and the cookie from the authorization request."""
     code: str = Field(min_length=1)
     state: str = Field(min_length=1)

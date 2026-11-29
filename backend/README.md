@@ -290,7 +290,7 @@ No additional database migration is required for this dashboard.
 
 ### Profile age requirement
 
-Email and Google signup collect the account role. Seekers and listers enter their date of birth
+Email, Google, and Apple signup collect the account role. Seekers and listers enter their date of birth
 during profile setup. Completing a profile requires a birthday at least 18 years ago,
 including the user's 18th birthday. Existing birthdays are prefilled when editing.
 
@@ -332,3 +332,13 @@ docker compose exec api python -m pip check
 
 A container being `running` or a successful `pip check` alone does not prove
 the broker connection works; `inspect ping` must return a worker's `pong`.
+
+### Sign in with Apple
+
+Register a Services ID for the frontend domain in Apple Developer and add
+`https://<frontend-domain>/api/auth/apple/callback` as its return URL.
+Set `APPLE_CLIENT_ID` to that Services ID, `APPLE_REDIRECT_URI` to the exact return URL,
+and `APPLE_CLIENT_SECRET` to a signed Apple client-secret JWT on the backend.
+Renew the secret before its expiry. For local testing, use a registered HTTPS
+development domain and set the frontend's `FRONTEND_ORIGIN` to its origin.
+Run the Alembic migrations before starting the updated API.
