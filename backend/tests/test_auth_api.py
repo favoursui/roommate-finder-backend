@@ -115,10 +115,10 @@ async def test_password_update_ends_all_existing_sessions(api, action):
     assert (await api.client.get(f"{AUTH}/session", headers=headers)).status_code == 204
 
 
-async def begin_google(api, monkeypatch, redirect=False, date_of_birth="2000-01-01"):
+async def begin_google(api, monkeypatch, redirect=False, date_of_birth="2000-01-01", role="seeker"):
     monkeypatch.setattr(settings, "GOOGLE_CLIENT_ID", "test-client")
     monkeypatch.setattr(settings, "GOOGLE_CLIENT_SECRET", "test-secret")
-    response = await api.client.get(f"{AUTH}/google" + ("/redirect" if redirect else ""), params={"date_of_birth": date_of_birth} if date_of_birth else {})
+    response = await api.client.get(f"{AUTH}/google" + ("/redirect" if redirect else ""), params={"date_of_birth": date_of_birth, "role": role} if date_of_birth else {})
     assert response.status_code == (302 if redirect else 200)
     url = response.headers["location"] if redirect else response.json()["auth_url"]
     state = parse_qs(urlparse(url).query)["state"][0]
@@ -159,12 +159,14 @@ async def test_google_login_and_replay(api, monkeypatch, method):
     monkeypatch.setattr(GoogleAuthService, "_fetch_profile", AsyncMock(return_value={
         "email": api.email, "email_verified": True, "name": "Google Test", "sub": "test-subject",
     }))
-    state = await begin_google(api, monkeypatch, redirect=method == "GET")
+    role = "lister" if method == "POST" else "seeker"
+    state = await begin_google(api, monkeypatch, redirect=method == "GET", role=role)
     body = {"code": "fake-code", "state": state}
     kwargs = {"params" if method == "GET" else "json": body}
     response = await api.client.request(method, f"{AUTH}/google/callback", **kwargs)
     assert response.status_code == 200, response.text
     assert response.json()["is_new_user"] is True
+    assert response.json()["user"]["role"] == role
     token = response.json()["access_token"]
     assert (await api.client.get("/api/v1/users/me", headers={"Authorization": f"Bearer {token}"})).status_code == 200
     # Even restoring the original cookie cannot replay consumed state.

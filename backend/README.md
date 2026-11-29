@@ -38,10 +38,10 @@ use `docker compose up -d` or explicitly run the upgrade command above.
 
 Set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` in `backend/.env`, and register
 the exact `GOOGLE_REDIRECT_URI` with Google (locally,
-`http://localhost:8000/api/v1/auth/google/callback`). Recreate the API container
+`http://localhost:3000/api/auth/google/callback`). Recreate the API container
 after changing its environment with `docker compose up -d api`.
 
-Without a frontend, open `http://localhost:8000/api/v1/auth/google/redirect` in
+The web app handles the callback and sets HttpOnly session cookies. For a backend-only test, configure and register the backend callback URI `http://localhost:8000/api/v1/auth/google/callback`, then open `http://localhost:8000/api/v1/auth/google/redirect` in
 a browser and complete Google's consent screen. The callback returns the
 login JSON. Missing credentials produce a 503 response at the start of the flow.
 

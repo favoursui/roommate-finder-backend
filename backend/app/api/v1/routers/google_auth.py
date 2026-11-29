@@ -15,6 +15,8 @@ Flow B — Frontend code exchange (SPA/mobile):
 """
 from __future__ import annotations
 
+from typing import Literal
+
 from fastapi import APIRouter, HTTPException, Request, Response, status
 from fastapi.responses import RedirectResponse
 
@@ -44,8 +46,9 @@ async def get_google_auth_url(
     response: Response,
     google_service: GoogleAuthServiceDep,
     date_of_birth: AdultBirthDate | None = None,
+    role: Literal["seeker", "lister"] = "seeker",
 ) -> GoogleAuthURLResponse:
-    auth_url = await google_service.get_auth_url(response, date_of_birth=date_of_birth)
+    auth_url = await google_service.get_auth_url(response, date_of_birth=date_of_birth, role=role)
     return GoogleAuthURLResponse(auth_url=auth_url)
 
 
@@ -58,9 +61,10 @@ async def get_google_auth_url(
 async def redirect_to_google(
     google_service: GoogleAuthServiceDep,
     date_of_birth: AdultBirthDate | None = None,
+    role: Literal["seeker", "lister"] = "seeker",
 ) -> RedirectResponse:
     response = RedirectResponse(url="/", status_code=status.HTTP_302_FOUND)
-    response.headers["location"] = await google_service.get_auth_url(response, date_of_birth=date_of_birth)
+    response.headers["location"] = await google_service.get_auth_url(response, date_of_birth=date_of_birth, role=role)
     return response
 
 
