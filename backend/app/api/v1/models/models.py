@@ -127,6 +127,7 @@ class User(Base):
     email: Mapped[str] = mapped_column(
         String(255), unique=True, nullable=False, index=True
     )
+    facebook_subject: Mapped[Optional[str]] = mapped_column(String(255), unique=True)
     apple_subject: Mapped[Optional[str]] = mapped_column(String(255), unique=True)
     session_version: Mapped[int] = mapped_column(Integer, nullable=False, server_default=text("0"))
     hashed_password: Mapped[str] = mapped_column(String(255), nullable=False)

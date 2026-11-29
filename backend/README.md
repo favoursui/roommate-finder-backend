@@ -290,7 +290,7 @@ No additional database migration is required for this dashboard.
 
 ### Profile age requirement
 
-Email, Google, and Apple signup collect the account role. Seekers and listers enter their date of birth
+Email, Google, Apple, and Facebook signup collect the account role. Seekers and listers enter their date of birth
 during profile setup. Completing a profile requires a birthday at least 18 years ago,
 including the user's 18th birthday. Existing birthdays are prefilled when editing.
 
@@ -342,3 +342,12 @@ and `APPLE_CLIENT_SECRET` to a signed Apple client-secret JWT on the backend.
 Renew the secret before its expiry. For local testing, use a registered HTTPS
 development domain and set the frontend's `FRONTEND_ORIGIN` to its origin.
 Run the Alembic migrations before starting the updated API.
+
+### Facebook Login
+
+Enable Facebook Login for the Meta app and register the frontend callback
+`https://<frontend-domain>/api/auth/facebook/callback` under Valid OAuth Redirect URIs.
+Set `FACEBOOK_APP_ID`, `FACEBOOK_APP_SECRET`, and `FACEBOOK_REDIRECT_URI` in the backend
+environment and recreate the API container. Apply the Alembic migrations before use.
+Facebook signup requests email access. Returning users are identified by their
+app-scoped Facebook ID. An existing account with the same email keeps its original sign-in method.

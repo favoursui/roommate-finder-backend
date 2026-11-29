@@ -378,3 +378,43 @@ async def test_apple_signup_login_and_callback_validation(api, monkeypatch):
     assert login_result.status_code == 200, login_result.text
     assert login_result.json()["user"]["id"] == signup.json()["user"]["id"]
     assert login_result.json()["is_new_user"] is False
+
+
+async def test_facebook_signup_login_state_and_email_collision(api, monkeypatch):
+    from app.api.v1.services.facebook_auth_service import FacebookAuthService, FACEBOOK_COOKIE
+
+    monkeypatch.setattr(settings, "FACEBOOK_APP_ID", "test-app")
+    monkeypatch.setattr(settings, "FACEBOOK_APP_SECRET", "test-secret")
+    identity = {"id": "fb-subject", "name": "Test Person", "email": api.email}
+    exchange = AsyncMock(return_value=identity)
+    monkeypatch.setattr(FacebookAuthService, "_identity", exchange)
+
+    async def start(role=None):
+        response = await api.client.get(f"{AUTH}/facebook", params={"role": role} if role else {})
+        assert response.status_code == 200
+        url = urlparse(response.json()["auth_url"])
+        assert url.hostname == "www.facebook.com"
+        return parse_qs(url.query)["state"][0]
+
+    async def finish(state, cookie=None):
+        return await api.client.post(f"{AUTH}/facebook/callback", json={"code": "fake", "state": state},
+                                     headers={"Cookie": f"{FACEBOOK_COOKIE}={cookie or state}"})
+
+    state = await start("seeker")
+    assert (await finish(state, "incorrect")).status_code == 400
+    exchange.assert_not_awaited()
+    assert (await finish(await start())).status_code == 422
+    del identity["email"]
+    assert (await finish(await start("seeker"))).status_code == 400
+    identity["email"] = api.email
+    signup = await finish(state)
+    assert signup.status_code == 200, signup.text
+    assert signup.json()["user"]["role"] == "seeker"
+    assert signup.json()["is_new_user"]
+    assert (await finish(state)).status_code == 400
+    del identity["email"]
+    returning = await finish(await start())
+    assert returning.status_code == 200
+    assert returning.json()["user"]["id"] == signup.json()["user"]["id"]
+    identity.update(id="different-fb-account", email=api.email)
+    assert (await finish(await start("lister"))).status_code == 409

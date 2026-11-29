@@ -125,6 +125,10 @@ class Settings(BaseSettings):
     #  Frontend
     FRONTEND_URL: str = "http://localhost:3000"
 
+    FACEBOOK_APP_ID: str = ""
+    FACEBOOK_APP_SECRET: str = ""
+    FACEBOOK_REDIRECT_URI: str = "http://localhost:3000/api/auth/facebook/callback"
+
     APPLE_CLIENT_ID: str = ""
     APPLE_CLIENT_SECRET: str = ""
     APPLE_REDIRECT_URI: str = ""

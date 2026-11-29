@@ -34,6 +34,7 @@ from app.api.v1.repositories.user_repository import (
     UserSessionRepository,
 )
 from app.api.v1.services.auth_service import AuthService
+from app.api.v1.services.facebook_auth_service import FacebookAuthService
 from app.api.v1.services.apple_auth_service import AppleAuthService
 from app.api.v1.services.google_auth_service import GoogleAuthService
 from app.api.v1.services.chat_service import ChatService
@@ -117,6 +118,20 @@ def get_apple_auth_service(db: DbDep, redis: RedisDep) -> AppleAuthService:
 
 
 AppleAuthServiceDep = Annotated[AppleAuthService, Depends(get_apple_auth_service)]
+
+
+def get_facebook_auth_service(db: DbDep, redis: RedisDep) -> FacebookAuthService:
+    return FacebookAuthService(
+        user_repo=UserRepository(db),
+        rt_repo=RefreshTokenRepository(db),
+        session_repo=UserSessionRepository(db),
+        device_repo=DeviceRepository(db),
+        security_repo=SecurityEventRepository(db),
+        redis=redis,
+    )
+
+
+FacebookAuthServiceDep = Annotated[FacebookAuthService, Depends(get_facebook_auth_service)]
 AuthServiceDep = Annotated[AuthService, Depends(get_auth_service)]
 ListingServiceDep = Annotated[ListingService, Depends(get_listing_service)]
 ChatServiceDep = Annotated[ChatService, Depends(get_chat_service)]

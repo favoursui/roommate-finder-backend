@@ -22,6 +22,9 @@ class UserRepository(BaseRepository[User]):
     model = User
 
     #  Lookups 
+    async def get_by_facebook_subject(self, subject: str) -> Optional[User]:
+        return await self.db.scalar(select(User).where(User.facebook_subject == subject))
+
     async def get_by_apple_subject(self, subject: str) -> Optional[User]:
         return await self.db.scalar(select(User).where(User.apple_subject == subject))
 
