@@ -103,8 +103,18 @@ class UserRepository(BaseRepository[User]):
             deleted_at=datetime.now(timezone.utc),
         )
 
-    async def rehash_password(self, user: User, new_hash: str) -> User:
-        return await self.update(user, hashed_password=new_hash)
+    async def replace_password(self, user: User, new_hash: str) -> None:
+        await self.db.execute(
+            update(User).where(User.id == user.id).values(
+                hashed_password=new_hash, session_version=User.session_version + 1
+            )
+        )
+
+    async def rehash_password(self, user: User, new_hash: str) -> None:
+        await self.db.execute(
+            update(User).where(User.id == user.id, User.session_version == user.session_version)
+            .values(hashed_password=new_hash)
+        )
 
 
 class DeviceRepository(BaseRepository[Device]):
@@ -271,12 +281,14 @@ class RefreshTokenRepository(BaseRepository[RefreshToken]):
         *,
         user_id: str,
         token_hash: str,
+        session_version: int,
         device_id: Optional[str],
         expires_at: datetime,
     ) -> RefreshToken:
         return await self.create(
             user_id=user_id,
             token_hash=token_hash,
+            session_version=session_version,
             device_id=device_id,
             expires_at=expires_at,
         )

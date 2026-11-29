@@ -149,7 +149,7 @@ class GoogleAuthService:
         # Issue our JWT tokens
         access_token = create_access_token(
             subject=user.id,
-            extra_claims={"role": user.role.value, "email": user.email},
+            extra_claims={"role": user.role.value, "email": user.email, "sv": user.session_version},
         )
         raw_refresh, refresh_hash = generate_refresh_token()
         expires_at = datetime.now(timezone.utc) + timedelta(
@@ -158,6 +158,7 @@ class GoogleAuthService:
         await self._rt.create_token(
             user_id=user.id,
             token_hash=refresh_hash,
+            session_version=user.session_version,
             device_id=None,
             expires_at=expires_at,
         )

@@ -1,3 +1,4 @@
+import asyncio
 import json
 from datetime import datetime, timezone
 from typing import Any
@@ -6,13 +7,27 @@ import structlog
 from fastapi import APIRouter, Query, WebSocket, WebSocketDisconnect, status
 from jwt import InvalidTokenError as JWTError
 
-from app.api.v1.models.models import CallLog, CallStatus, CallType
+from sqlalchemy import select
+
+from app.core import database
+from app.api.v1.models.models import User, CallLog, CallStatus, CallType
 from app.api.v1.schemas.schemas import CallResponse, WebRTCConfig
 from app.core.config import settings
 from app.core.security import decode_access_token
 
 logger = structlog.get_logger(__name__)
 router = APIRouter(tags=["Realtime / Calls"])
+
+
+async def socket_authorized(ws: WebSocket) -> bool:
+    claims = ws.state.claims
+    if claims["exp"] <= datetime.now(timezone.utc).timestamp():
+        return False
+    async with database.AsyncSessionLocal() as db:
+        version = await db.scalar(select(User.session_version).where(
+            User.id == claims["sub"], User.is_active.is_(True), User.is_deleted.is_(False),
+        ))
+    return version is not None and version == claims.get("sv", 0)
 
 
 # Connection Manager
@@ -51,7 +66,11 @@ class ConnectionManager:
         dead: list[WebSocket] = []
         for ws in conns:
             try:
-                await ws.send_json(payload)
+                if await socket_authorized(ws):
+                    await ws.send_json(payload)
+                else:
+                    await ws.close(code=4001, reason="Session expired")
+                    dead.append(ws)
             except Exception:
                 dead.append(ws)
         for ws in dead:
@@ -100,6 +119,10 @@ async def websocket_endpoint(
         await ws.close(code=4001, reason="Unauthorized")
         return
 
+    ws.state.claims = payload
+    if not await socket_authorized(ws):
+        await ws.close(code=4001, reason="Session expired")
+        return
     await manager.connect(user_id, ws)
 
     # Broadcast online presence to contacts
@@ -110,7 +133,15 @@ async def websocket_endpoint(
 
     try:
         while True:
-            raw = await ws.receive_text()
+            try:
+                raw = await asyncio.wait_for(ws.receive_text(), timeout=30)
+            except asyncio.TimeoutError:
+                raw = None
+            if not await socket_authorized(ws):
+                await ws.close(code=4001, reason="Session expired")
+                break
+            if raw is None:
+                continue
 
             try:
                 event = json.loads(raw)

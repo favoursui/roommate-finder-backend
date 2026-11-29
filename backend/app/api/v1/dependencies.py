@@ -147,7 +147,7 @@ async def get_current_user(
 
     user_repo = UserRepository(db)
     user = await user_repo.get_by_id(user_id)
-    if not user or not user.is_active or user.is_deleted:
+    if not user or not user.is_active or user.is_deleted or payload.get("sv", 0) != user.session_version:
         raise credentials_exception
 
     return user

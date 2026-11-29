@@ -127,6 +127,7 @@ class User(Base):
     email: Mapped[str] = mapped_column(
         String(255), unique=True, nullable=False, index=True
     )
+    session_version: Mapped[int] = mapped_column(Integer, nullable=False, server_default=text("0"))
     hashed_password: Mapped[str] = mapped_column(String(255), nullable=False)
     role: Mapped[UserRole] = mapped_column(
         Enum(UserRole, name="user_role", values_callable=lambda x: [e.value for e in x]), default=UserRole.SEEKER, nullable=False
@@ -340,6 +341,7 @@ class RefreshToken(Base):
     user_id: Mapped[str] = mapped_column(
         String(36), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
     )
+    session_version: Mapped[int] = mapped_column(Integer, nullable=False, server_default=text("0"))
     token_hash: Mapped[str] = mapped_column(String(64), unique=True, nullable=False, index=True)
     device_id: Mapped[Optional[str]] = mapped_column(
         String(36), ForeignKey("devices.id", ondelete="SET NULL"), nullable=True

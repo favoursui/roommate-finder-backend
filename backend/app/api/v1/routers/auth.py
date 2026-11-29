@@ -23,6 +23,11 @@ from app.core.rate_limit import LOGIN_LIMIT, OTP_RESEND_LIMIT, REGISTER_LIMIT, l
 router = APIRouter(prefix="/auth", tags=["Authentication"])
 
 
+@router.get("/session", status_code=204)
+async def check_session(user: CurrentUser) -> Response:
+    return Response(status_code=204, headers={"Cache-Control": "no-store"})
+
+
 @router.post(
     "/register",
     response_model=RegisterResponse,

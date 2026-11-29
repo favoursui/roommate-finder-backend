@@ -1,5 +1,6 @@
 from urllib.parse import parse_qs, urlparse
 from unittest.mock import AsyncMock
+from types import SimpleNamespace
 
 import pytest
 from sqlalchemy import update
@@ -7,6 +8,8 @@ from sqlalchemy import update
 from app.api.v1.models.models import User
 from app.api.v1.services.google_auth_service import GoogleAuthService, OAUTH_STATE_COOKIE
 from app.core.config import settings
+from app.core.security import decode_access_token, create_access_token
+from app.api.v1.routers.calls import socket_authorized
 
 pytestmark = pytest.mark.asyncio
 AUTH = "/api/v1/auth"
@@ -78,6 +81,38 @@ async def test_password_reset_and_lockout(api):
     assert (await api.client.post(f"{AUTH}/reset-password", json=body)).status_code == 400
     assert (await login(api)).status_code == 401
     assert (await login(api, "Replacement123!")).status_code == 200
+
+
+@pytest.mark.parametrize("action", ["change-password", "reset-password"])
+async def test_password_update_ends_all_existing_sessions(api, action):
+    await register(api)
+    await verify(api)
+    devices = [(await login(api)).json(), (await login(api)).json()]
+    headers = {"Authorization": f"Bearer {devices[0]['access_token']}"}
+    # Sessions issued before the migration carry no session version.
+    legacy_token = create_access_token(subject=decode_access_token(devices[0]["access_token"])["sub"])
+    socket = SimpleNamespace(state=SimpleNamespace(claims=decode_access_token(legacy_token)))
+    legacy_headers = {"Authorization": f"Bearer {legacy_token}"}
+    assert (await api.client.get(f"{AUTH}/session", headers=legacy_headers)).status_code == 204
+    assert await socket_authorized(socket)
+    body = {"new_password": "Replacement123!"}
+    if action == "change-password":
+        body["current_password"] = PASSWORD
+    else:
+        await api.client.post(f"{AUTH}/forgot-password", json={"email": api.email})
+        body["token"] = api.deliveries["send_password_reset_email"].call_args.kwargs["token"]
+
+    assert (await api.client.post(f"{AUTH}/{action}", headers=headers, json=body)).status_code == 200
+    assert not await socket_authorized(socket)
+    assert (await api.client.get(f"{AUTH}/session", headers=legacy_headers)).status_code == 401
+    for device in devices:
+        old_headers = {"Authorization": f"Bearer {device['access_token']}"}
+        assert (await api.client.get(f"{AUTH}/session", headers=old_headers)).status_code == 401
+        result = await api.client.post(f"{AUTH}/refresh", json={"refresh_token": device["refresh_token"]})
+        assert result.status_code == 401
+    fresh = (await login(api, body["new_password"])).json()
+    headers = {"Authorization": f"Bearer {fresh['access_token']}"}
+    assert (await api.client.get(f"{AUTH}/session", headers=headers)).status_code == 204
 
 
 async def begin_google(api, monkeypatch, redirect=False, date_of_birth="2000-01-01"):

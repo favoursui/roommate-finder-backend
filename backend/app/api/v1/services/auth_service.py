@@ -442,7 +442,7 @@ class AuthService:
         #  Issue tokens 
         access_token = create_access_token(
             subject=user.id,
-            extra_claims={"role": user.role.value, "email": user.email},
+            extra_claims={"role": user.role.value, "email": user.email, "sv": user.session_version},
         )
         raw_refresh, refresh_hash = generate_refresh_token()
 
@@ -452,6 +452,7 @@ class AuthService:
         await self._rt.create_token(
             user_id=user.id,
             token_hash=refresh_hash,
+            session_version=user.session_version,
             device_id=device.id,
             expires_at=expires_at,
         )
@@ -513,16 +514,16 @@ class AuthService:
         await self._rt.revoke(record)
 
         user = await self._users.get_by_id(record.user_id)
-        if not user or not user.is_active:
+        if not user or not user.is_active or record.session_version != user.session_version:
             raise HTTPException(
                 status_code=status.HTTP_401_UNAUTHORIZED,
-                detail="User account is no longer active.",
+                detail="This session has ended. Please sign in again.",
             )
 
         # Issue new tokens
         access_token = create_access_token(
             subject=user.id,
-            extra_claims={"role": user.role.value, "email": user.email},
+            extra_claims={"role": user.role.value, "email": user.email, "sv": user.session_version},
         )
         new_raw, new_hash = generate_refresh_token()
         expires_at = datetime.now(timezone.utc) + timedelta(
@@ -531,6 +532,7 @@ class AuthService:
         await self._rt.create_token(
             user_id=user.id,
             token_hash=new_hash,
+            session_version=record.session_version,
             device_id=record.device_id,
             expires_at=expires_at,
         )
@@ -541,7 +543,7 @@ class AuthService:
             expires_in=settings.access_token_expire_seconds,
         )
 
-    #  Logout 
+    # Logout
     async def logout(
         self,
         *,
@@ -563,7 +565,7 @@ class AuthService:
                 blacklist_key = f"{_TOKEN_BLACKLIST_PREFIX}{access_token}"
                 await self._redis.setex(blacklist_key, ttl, "1")
         except JWTError:
-            pass  # Token already invalid — nothing to blacklist
+            pass  # Token already invalid, nothing to blacklist
 
         if all_devices:
             await self._rt.revoke_all_for_user(user_id)
@@ -593,7 +595,7 @@ class AuthService:
                 detail="Current password is incorrect.",
             )
 
-        await self._users.rehash_password(user, hash_password(new_password))
+        await self._users.replace_password(user, hash_password(new_password))
 
         # Revoke all sessions — force re-login on all devices
         await self._rt.revoke_all_for_user(user.id)
@@ -788,7 +790,7 @@ class AuthService:
             )
 
         # Set new password
-        await self._users.rehash_password(user, hash_password(new_password))
+        await self._users.replace_password(user, hash_password(new_password))
 
         # Mark token as used
         await pr_repo.mark_used(record)
