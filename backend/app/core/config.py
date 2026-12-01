@@ -99,6 +99,8 @@ class Settings(BaseSettings):
     S3_SECRET_ACCESS_KEY: str = ""
     S3_BUCKET_NAME: str = "roommate-finder-media"
     S3_REGION: str = "us-east-1"
+    S3_PRIVATE_BUCKET: bool = False
+    S3_ADDRESSING_STYLE: Literal["auto", "virtual", "path"] = "auto"
     S3_CDN_URL: str = ""
 
     #  Rate Limiting 

@@ -285,16 +285,10 @@ def generate_thumbnail(
     and update the DB record with the thumbnail URL.
     """
     try:
-        import boto3
         from PIL import Image
+        from app.utils.storage import s3_client
 
-        s3 = boto3.client(
-            "s3",
-            endpoint_url=settings.S3_ENDPOINT_URL,
-            aws_access_key_id=settings.S3_ACCESS_KEY_ID,
-            aws_secret_access_key=settings.S3_SECRET_ACCESS_KEY,
-            region_name=settings.S3_REGION,
-        )
+        s3 = s3_client()
 
         # Download original
         obj = s3.get_object(Bucket=settings.S3_BUCKET_NAME, Key=storage_key)
@@ -316,7 +310,7 @@ def generate_thumbnail(
             Key=thumb_key,
             Body=thumb_buffer,
             ContentType=content_type,
-            CacheControl="public, max-age=31536000",
+            CacheControl="private" if settings.S3_PRIVATE_BUCKET else "public, max-age=31536000",
         )
 
         cdn_thumb_url = f"{settings.S3_CDN_URL}/{thumb_key}" if settings.S3_CDN_URL else None

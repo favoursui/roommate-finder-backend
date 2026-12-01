@@ -35,7 +35,7 @@ from app.api.v1.schemas.schemas import (
     UserUpdateRequest, PrivacyPreferences, MemberProfileResponse,
 )
 from app.core.config import settings
-from app.utils.storage import StorageClient
+from app.utils.storage import StorageClient, profile_media_url
 from app.utils.profile_privacy import privacy, can_view_profile, member_profile
 from app.api.v1.repositories.chat_repository import BlockedUserRepository
 from app.api.v1.services.email_change_service import EmailChangeService
@@ -203,7 +203,7 @@ async def blocked_users(current_user: CurrentUser, db: DbDep, response: Response
     users = (await db.execute(select(User.id, User.display_name, User.avatar_url, BlockedUser.created_at.label("blocked_at")).join(
         BlockedUser, BlockedUser.blocked_id == User.id).where(
         BlockedUser.blocker_id == current_user.id).order_by(BlockedUser.created_at.desc(), User.id))).all()
-    return [{"id": user.id, "display_name": user.display_name, "avatar_url": user.avatar_url,
+    return [{"id": user.id, "display_name": user.display_name, "avatar_url": profile_media_url(user.avatar_url),
              "blocked_at": user.blocked_at} for user in users]
 
 

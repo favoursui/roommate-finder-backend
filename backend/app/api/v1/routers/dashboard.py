@@ -12,6 +12,7 @@ from sqlalchemy.orm import selectinload
 from app.api.v1.dependencies import CurrentUser, DbDep, require_role
 from app.api.v1.models.models import DashboardBookmark, DashboardSearch, Listing, PropertyType, User, UserRole
 from app.api.v1.schemas.schemas import PublicListingResponse, PublicSeekerPreferences, UserSelfResponse
+from app.api.v1.schemas.schemas import ProfileMediaURL
 from app.utils.profile_privacy import audience_filter, member_profile
 
 router = APIRouter(prefix="/dashboard", tags=["Seeker dashboard"], dependencies=[require_role(UserRole.SEEKER)])
@@ -29,7 +30,7 @@ class RoommateResponse(BaseModel):
     id: str
     display_name: str | None
     age: int | None
-    avatar_url: str | None
+    avatar_url: ProfileMediaURL | None
     bio: str | None
     preferences: PublicSeekerPreferences
     updated_at: datetime | None

@@ -22,6 +22,7 @@ from app.api.v1.schemas.schemas import (
     SendMessageRequest,
     PublicSeekerPreferences,
 )
+from app.api.v1.schemas.schemas import ProfileMediaURL
 from app.utils.profile_privacy import can_view_profile, member_profile
 from app.api.v1.repositories.chat_repository import BlockedUserRepository
 from app.core.rate_limit import CHAT_LIMIT, limiter
@@ -255,7 +256,7 @@ class ParticipantProfile(BaseModel):
     id: str
     conversation_id: str
     display_name: str | None
-    avatar_url: str | None
+    avatar_url: ProfileMediaURL | None
     bio: str | None
     role: UserRole
     preferences: PublicSeekerPreferences | None

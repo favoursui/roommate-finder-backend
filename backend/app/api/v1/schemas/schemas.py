@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import re
 from datetime import date, datetime, timezone
-from typing import Any, Generic, Literal, Optional, TypeVar
+from typing import Annotated, Any, Generic, Literal, Optional, TypeVar
 
 from pydantic import (
     AliasPath,
@@ -11,6 +11,7 @@ from pydantic import (
     EmailStr,
     Field,
     ValidationInfo,
+    AfterValidator,
     field_validator,
     model_validator,
 )
@@ -19,6 +20,7 @@ from app.api.v1.models.models import (
     CallStatus,
     CallType,
     GenderPreference,
+    ListingImage,
     MessageType,
     NotificationType,
     PropertyType,
@@ -26,7 +28,11 @@ from app.api.v1.models.models import (
     UserGender,
     UserRole,
 )
+from app.core.config import settings
+from app.utils.storage import profile_media_url, signed_read_url
 from app.utils.age import calendar_date, validate_adult_birth_date
+
+ProfileMediaURL = Annotated[str, AfterValidator(profile_media_url)]
 
 T = TypeVar("T")
 
@@ -222,7 +228,7 @@ class UserPublicResponse(BaseModel):
     role: UserRole
     display_name: Optional[str] = None
     bio: Optional[str] = None
-    avatar_url: Optional[str] = None
+    avatar_url: Optional[ProfileMediaURL] = None
     phone_number: Optional[str] = None
     is_phone_verified: bool = False
     gender: Optional[UserGender] = None
@@ -290,7 +296,7 @@ class PrivacyPreferences(BaseModel):
 class MemberProfileResponse(BaseModel):
     id: str
     display_name: Optional[str] = None
-    avatar_url: Optional[str] = None
+    avatar_url: Optional[ProfileMediaURL] = None
     role: UserRole
     bio: Optional[str] = None
     age: Optional[int] = None
@@ -314,7 +320,7 @@ class UserSelfResponse(UserPublicResponse):
     date_of_birth: Optional[datetime] = None
     seeker_preferences: Optional[SeekerPreferences] = None
     lister_profile: Optional[ListerProfile] = None
-    property_logo_url: Optional[str] = None
+    property_logo_url: Optional[ProfileMediaURL] = None
 
 
 class CompleteProfileRequest(BaseModel):
@@ -451,11 +457,23 @@ class ListingImageResponse(BaseModel):
     sort_order: int
 
 
+    @model_validator(mode="before")
+    @classmethod
+    def resolve_private_images(cls, value):
+        if settings.S3_PRIVATE_BUCKET and isinstance(value, ListingImage):
+            return {
+                "id": value.id, "is_primary": value.is_primary, "sort_order": value.sort_order,
+                "cdn_url": signed_read_url(value.storage_key),
+                "thumbnail_cdn_url": signed_read_url(value.thumbnail_key) if value.thumbnail_key else None,
+            }
+        return value
+
+
 class ListingOwnerResponse(BaseModel):
     model_config = _orm_config
     id: str
     display_name: Optional[str] = None
-    avatar_url: Optional[str] = None
+    avatar_url: Optional[ProfileMediaURL] = None
     role: UserRole
 
 
@@ -560,7 +578,7 @@ class ChatUserResponse(BaseModel):
     model_config = _orm_config
     id: str
     display_name: Optional[str] = None
-    avatar_url: Optional[str] = None
+    avatar_url: Optional[ProfileMediaURL] = None
     location: Optional[str] = Field(default=None, validation_alias=AliasPath("seeker_preferences", "preferred_location"))
     role: UserRole
     is_phone_verified: bool = False

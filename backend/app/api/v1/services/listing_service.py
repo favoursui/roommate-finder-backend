@@ -20,7 +20,7 @@ from app.api.v1.schemas.schemas import (
     PublicListingResponse,
 )
 from app.core.config import settings
-from app.utils.storage import StorageClient
+from app.utils.storage import StorageClient, signed_read_url
 from app.workers.tasks import generate_thumbnail
 
 logger = structlog.get_logger(__name__)
@@ -201,7 +201,7 @@ class ListingService:
 
         return {
             "id": image.id,
-            "cdn_url": cdn_url,
+            "cdn_url": signed_read_url(storage_key) if settings.S3_PRIVATE_BUCKET else cdn_url,
             "is_primary": is_primary,
         }
 
