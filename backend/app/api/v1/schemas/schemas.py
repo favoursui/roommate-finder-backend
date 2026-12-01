@@ -54,15 +54,9 @@ class ErrorResponse(BaseModel):
 
 
 #  AUTH SCHEMAS
-_PASSWORD_PATTERN = re.compile(
-    # ASCII punctuation ranges include underscores; whitespace does not qualify.
-    r"(?=.*[a-z])(?=.*[A-Z])(?=.*[0-9])(?=.*[!-/:-@\[-`{-~]).{6,50}"
-)
-
-
 class RegisterRequest(BaseModel):
     email: EmailStr
-    password: str = Field(min_length=6, max_length=50)
+    password: str = Field(min_length=6)
     display_name: Optional[str] = Field(default=None, max_length=100)
     phone_number: Optional[str] = Field(default=None, max_length=20)
     role: UserRole = UserRole.SEEKER
@@ -88,16 +82,6 @@ class RegisterRequest(BaseModel):
         # Admin accounts are provisioned out-of-band, never through public signup.
         if v == UserRole.ADMIN:
             raise ValueError("role must be 'seeker' or 'lister'.")
-        return v
-
-    @field_validator("password")
-    @classmethod
-    def validate_password_strength(cls, v: str) -> str:
-        if not _PASSWORD_PATTERN.fullmatch(v):
-            raise ValueError(
-                "Password must be 6-50 characters and contain at least "
-                "one uppercase letter, one lowercase letter, one number, and one special character."
-            )
         return v
 
 
@@ -219,17 +203,7 @@ class LogoutRequest(BaseModel):
 
 class ChangePasswordRequest(BaseModel):
     current_password: str
-    new_password: str = Field(min_length=6, max_length=50)
-
-    @field_validator("new_password")
-    @classmethod
-    def validate_password_strength(cls, v: str) -> str:
-        if not _PASSWORD_PATTERN.fullmatch(v):
-            raise ValueError(
-                "New password must be 6-50 characters and contain at least "
-                "one uppercase letter, one lowercase letter, one number, and one special character."
-            )
-        return v
+    new_password: str = Field(min_length=6)
 
     @model_validator(mode="after")
     def passwords_must_differ(self) -> "ChangePasswordRequest":
@@ -780,17 +754,8 @@ class ForgotPasswordRequest(BaseModel):
 
 class ResetPasswordRequest(BaseModel):
     token: str = Field(min_length=10)
-    new_password: str = Field(min_length=6, max_length=50)
+    new_password: str = Field(min_length=6)
 
-    @field_validator("new_password")
-    @classmethod
-    def validate_password_strength(cls, v: str) -> str:
-        if not _PASSWORD_PATTERN.fullmatch(v):
-            raise ValueError(
-                "Password must be 6-50 characters and contain at least "
-                "one uppercase letter, one lowercase letter, one number, and one special character."
-            )
-        return v
 
 # GOOGLE OAUTH SCHEMAS
 

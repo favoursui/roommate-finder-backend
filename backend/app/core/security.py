@@ -10,36 +10,24 @@ from typing import Any
 
 import jwt
 from jwt import InvalidTokenError as JWTError
-from passlib.context import CryptContext
-from passlib.exc import UnknownHashError
+from argon2 import PasswordHasher
+from argon2.exceptions import InvalidHashError, VerificationError
 
 from app.core.config import settings
 
-#  Password hashing 
-# Argon2id is the preferred algorithm (winner of PHC, resistant to GPU attacks).
-# BCrypt is listed as a deprecated fallback to verify legacy hashes.
-_pwd_context = CryptContext(
-    schemes=["argon2"],
-    deprecated="auto",
-    argon2__memory_cost=65536,   # 64 MiB
-    argon2__time_cost=3,
-    argon2__parallelism=2,
-)
+# Match the Argon2id parameters used for existing accounts.
+_password_hasher = PasswordHasher(memory_cost=65536, time_cost=3, parallelism=2)
 
 
 def hash_password(plain_password: str) -> str:
     """Hash a plain-text password using Argon2id. Never store plain passwords."""
-    return _pwd_context.hash(plain_password)
+    return _password_hasher.hash(plain_password)
 
 
 def verify_password(plain_password: str, hashed_password: str) -> bool:
-    """
-    Constant-time comparison. Returns True on match.
-    Passlib automatically detects the scheme from the hash string.
-    """
     try:
-        return _pwd_context.verify(plain_password, hashed_password)
-    except UnknownHashError:
+        return _password_hasher.verify(hashed_password, plain_password)
+    except (InvalidHashError, VerificationError):
         # Older Google accounts contain a non-password placeholder.
         return False
 
@@ -49,7 +37,7 @@ def password_needs_rehash(hashed_password: str) -> bool:
     Returns True if the hash was produced with outdated parameters.
     Call this after a successful login to transparently upgrade old hashes.
     """
-    return _pwd_context.needs_update(hashed_password)
+    return _password_hasher.check_needs_rehash(hashed_password)
 
 
 #  JWT 
