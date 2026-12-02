@@ -284,10 +284,8 @@ async def upload_avatar(
 
     try:
         storage = StorageClient()
-        key = f"avatars/{current_user.id}/{file.filename}"
-        if current_user.role == UserRole.LISTER:
-            extension = "png" if content_type == "image/png" else "jpg"
-            key = f"avatars/{current_user.id}/{uuid4().hex}.{extension}"
+        extension = {"image/jpeg": "jpg", "image/png": "png", "image/webp": "webp"}.get(content_type, "img")
+        key = f"avatars/{current_user.id}/{uuid4().hex}.{extension}"
         cdn_url = await storage.upload(key=key, data=contents, content_type=content_type)
     except (BotoCoreError, ClientError) as exc:
         code = exc.response.get("Error", {}).get("Code", "unknown") if isinstance(exc, ClientError) else type(exc).__name__

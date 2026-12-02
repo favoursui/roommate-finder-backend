@@ -32,8 +32,14 @@ def profile_media_url(value: str | None) -> str | None:
     if not settings.S3_PRIVATE_BUCKET or not value or "X-Amz-Signature=" in value:
         return value
     # Older uploads stored an endpoint/bucket URL. Social-provider URLs pass through.
-    prefix = f"{settings.S3_ENDPOINT_URL.rstrip('/')}/{settings.S3_BUCKET_NAME}/"
-    key = value.removeprefix(prefix)
+    prefixes = [f"{settings.S3_ENDPOINT_URL.rstrip('/')}/{settings.S3_BUCKET_NAME}/"]
+    if settings.S3_CDN_URL:
+        prefixes.append(settings.S3_CDN_URL.rstrip("/") + "/")
+    key = value
+    for prefix in prefixes:
+        if value.startswith(prefix):
+            key = value[len(prefix):]
+            break
     if key.startswith(("avatars/", "property-logos/")):
         return signed_read_url(key)
     return value
