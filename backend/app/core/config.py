@@ -207,9 +207,10 @@ class Settings(BaseSettings):
     @field_validator("DATABASE_URL", mode="before")
     @classmethod
     def validate_database_url(cls, v: str) -> str:
-        if not str(v).startswith("postgresql"):
-            raise ValueError("DATABASE_URL must be a PostgreSQL connection string")
-        return v
+        scheme, separator, connection = v.partition("://")
+        if separator and scheme in {"postgres", "postgresql", "postgresql+psycopg2", "postgresql+asyncpg"}:
+            return f"postgresql+asyncpg://{connection}"
+        raise ValueError("DATABASE_URL must be a PostgreSQL connection string for asyncpg")
 
     @model_validator(mode="after")
     def validate_production_secrets(self) -> "Settings":
