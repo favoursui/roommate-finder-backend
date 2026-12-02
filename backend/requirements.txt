@@ -45,6 +45,7 @@ aiofiles==24.1.0
 # Storage & Images
 boto3==1.35.74
 Pillow==13.0.0
+pillow-heif==1.9.0
 # python-magic==0.4.14
 
 # Caching & Rate Limiting

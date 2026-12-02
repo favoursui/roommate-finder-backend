@@ -13,6 +13,7 @@ from slowapi.errors import RateLimitExceeded
 from slowapi.middleware import SlowAPIMiddleware
 
 from app.api.v1.routers import facebook_auth, apple_auth, dashboard, auth, calls, chat, google_auth, listings, notifications, users
+from app.api.v1.routers import draft_photos
 from app.core.config import settings
 from app.core.middleware import (
     ErrorHandlingMiddleware,
@@ -139,6 +140,7 @@ def create_app() -> FastAPI:
     app.include_router(google_auth.router, prefix=v1)
     app.include_router(users.router, prefix=v1)
     app.include_router(dashboard.router, prefix=v1)
+    app.include_router(draft_photos.router, prefix=v1)
     app.include_router(listings.router, prefix=v1)
     app.include_router(chat.router, prefix=v1)
     app.include_router(notifications.router, prefix=v1)
