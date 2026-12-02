@@ -460,7 +460,7 @@ class ListingImageResponse(BaseModel):
     @model_validator(mode="before")
     @classmethod
     def resolve_private_images(cls, value):
-        if settings.S3_PRIVATE_BUCKET and isinstance(value, ListingImage):
+        if isinstance(value, ListingImage) and (settings.S3_PRIVATE_BUCKET or value.storage_key.startswith("draft-photos/")):
             return {
                 "id": value.id, "is_primary": value.is_primary, "sort_order": value.sort_order,
                 "cdn_url": signed_read_url(value.storage_key),
@@ -492,6 +492,7 @@ class ListingResponse(BaseModel):
     country: str
     latitude: Optional[float] = None
     longitude: Optional[float] = None
+    rental_details: Optional[dict] = None
     monthly_rent: int
     security_deposit: Optional[int] = None
     utilities_included: bool
@@ -532,6 +533,7 @@ class PublicListingResponse(BaseModel):
     city: str
     state: str
     country: str
+    rental_details: Optional[dict] = None
     monthly_rent: int = Field(description="Monthly rent in minor units (kobo for NGN)")
     available_from: Optional[datetime] = None
     amenities: Optional[list[str]] = None

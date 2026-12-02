@@ -1,4 +1,8 @@
-from datetime import date, datetime, timezone
+from datetime import date, datetime, time, timezone
+from decimal import Decimal, ROUND_HALF_UP
+
+from app.api.v1.routers.draft_photos import key as draft_photo_key, lock_owner
+from app.api.v1.models.models import Listing, ListingImage
 from fastapi import Response, APIRouter, File, HTTPException, Query, Request, UploadFile, status
 from sqlalchemy import func, select
 
@@ -123,6 +127,52 @@ async def save_listing_draft(body: ListingDraftRequest, current_user: CurrentUse
     await db.flush()
     response.headers["Cache-Control"] = "no-store"
     return body
+
+
+@router.post("/draft/publish", status_code=201)
+async def publish_draft(current_user: CurrentUser, db: DbDep):
+    owner = await lock_owner(db, current_user.id)
+    draft = ListingDraftRequest.model_validate(owner.listing_draft or {})
+    photos = owner.draft_photos or []
+    if not (draft.property_type and draft.bathrooms and draft.furnishing
+            and len(draft.title.strip()) >= 10 and len(draft.description.strip()) >= 20):
+        raise HTTPException(422, "Complete the property details before publishing.")
+    if not all(value.strip() for value in (draft.state, draft.city, draft.area, draft.address)) or draft.latitude is None:
+        raise HTTPException(422, "Complete the location and place your map pin before publishing.")
+    if not draft.rent_amount or not draft.payment_period or not draft.availability_status:
+        raise HTTPException(422, "Complete price and availability before publishing.")
+    if draft.availability_status == "from_date" and not draft.move_in_date:
+        raise HTTPException(422, "Choose a move-in date before publishing.")
+    if not 3 <= len(photos) <= 12:
+        raise HTTPException(422, "Upload between 3 and 12 photos before publishing.")
+
+    months = {"monthly": 1, "quarterly": 3, "yearly": 12}[draft.payment_period]
+    monthly = Decimal(str(draft.rent_amount)) * 100 / months
+    listing = Listing(
+        owner_id=owner.id, title=draft.title.strip(), description=draft.description.strip(),
+        property_type=draft.property_type, address=draft.area, city=draft.city, state=draft.state,
+        country="Nigeria", private_location=draft.model_dump(include={"address", "postcode", "latitude", "longitude"}),
+        monthly_rent=int(monthly.to_integral_value(rounding=ROUND_HALF_UP)),
+        security_deposit=round(Decimal(str(draft.caution_deposit or 0)) * 100),
+        amenities=",".join(draft.amenities),
+        available_from=datetime.combine(draft.move_in_date, time.min, tzinfo=timezone.utc)
+        if draft.availability_status == "from_date" else None,
+        rental_details=draft.model_dump(mode="json", include={
+            "bathrooms", "furnishing", "landmark", "rent_amount", "payment_period", "service_charge",
+            "agreement_fee", "legal_fee", "caution_deposit", "facility_notes", "availability_status",
+        }),
+    )
+    listing.images = [
+        ListingImage(storage_key=draft_photo_key(owner.id, photo["id"]), sort_order=index,
+                     is_primary=index == 0, original_filename=photo["name"],
+                     content_type="image/jpeg", file_size=photo.get("size", 0))
+        for index, photo in enumerate(photos)
+    ]
+    db.add(listing)
+    owner.listing_draft = None
+    owner.draft_photos = None
+    await db.flush()
+    return {"id": listing.id}
 
 
 @router.get("/analytics", summary="Seven-day performance report for the signed-in lister")

@@ -105,6 +105,15 @@ class ListingService:
         if "amenities" in updates and isinstance(updates["amenities"], list):
             updates["amenities"] = ",".join(updates["amenities"])
 
+        if listing.rental_details and ("monthly_rent" in updates or "security_deposit" in updates):
+            terms = dict(listing.rental_details)
+            if "monthly_rent" in updates and updates["monthly_rent"] != listing.monthly_rent:
+                months = {"monthly": 1, "quarterly": 3, "yearly": 12}[terms["payment_period"]]
+                terms["rent_amount"] = updates["monthly_rent"] * months / 100
+            if "security_deposit" in updates:
+                terms["caution_deposit"] = updates["security_deposit"] / 100
+            updates["rental_details"] = terms
+
         await self._listings.update(listing, **updates)
         full = await self._listings.get_by_id_with_relations(listing_id)
         return ListingResponse.model_validate(full)

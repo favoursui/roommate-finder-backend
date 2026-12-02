@@ -440,8 +440,10 @@ class Listing(Base):
     longitude: Mapped[Optional[float]] = mapped_column()
 
     # Pricing
-    monthly_rent: Mapped[int] = mapped_column(Integer, nullable=False)  # stored in cents
-    security_deposit: Mapped[Optional[int]] = mapped_column(Integer)
+    monthly_rent: Mapped[int] = mapped_column(BigInteger, nullable=False)  # stored in cents
+    security_deposit: Mapped[Optional[int]] = mapped_column(BigInteger)
+    rental_details: Mapped[Optional[dict]] = mapped_column(JSONB)
+    private_location: Mapped[Optional[dict]] = mapped_column(JSONB)
     utilities_included: Mapped[bool] = mapped_column(Boolean, default=False)
 
     # Preferences

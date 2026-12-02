@@ -101,7 +101,7 @@ async def upload(request: Request, redis: RedisDep, db: DbDep, authorization: st
     storage = StorageClient()
     object_key = key(owner, photo_id)
     await storage.upload(key=object_key, data=jpeg, content_type="image/jpeg", public=False)
-    user.draft_photos = [*photos, {"id": photo_id, "name": filename}]
+    user.draft_photos = [*photos, {"id": photo_id, "name": filename, "size": len(jpeg)}]
     try:
         await db.commit()
     except Exception:
@@ -124,6 +124,8 @@ async def reorder(body: PhotoOrder, user: Lister, db: DbDep):
 @router.delete("/{photo_id}")
 async def remove(photo_id: UUID, user: Lister, db: DbDep):
     user = await lock_owner(db, user.id)
+    if not any(photo["id"] == str(photo_id) for photo in user.draft_photos or []):
+        raise HTTPException(404, "This photo is no longer in the draft.")
     user.draft_photos = [photo for photo in user.draft_photos or [] if photo["id"] != str(photo_id)]
     await db.commit()
     await StorageClient().delete(key(user.id, str(photo_id)))
