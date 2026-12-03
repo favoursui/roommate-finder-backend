@@ -5,6 +5,7 @@ from fastapi import APIRouter, HTTPException, Query, Request, Response, status
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import delete, select
 from sqlalchemy.dialects.postgresql import insert
+from app.api.v1.routers import chat_devices
 from app.api.v1.dependencies import ChatServiceDep, CurrentUser, DbDep
 from app.api.v1.models.models import BlockedUser, ConversationParticipant, DashboardBookmark, User, UserReport, UserRole
 
@@ -28,6 +29,9 @@ from app.api.v1.repositories.chat_repository import BlockedUserRepository
 from app.core.rate_limit import CHAT_LIMIT, limiter
 
 router = APIRouter(prefix="/chat", tags=["Chat"])
+
+
+router.include_router(chat_devices.router)
 
 
 #  Conversations 

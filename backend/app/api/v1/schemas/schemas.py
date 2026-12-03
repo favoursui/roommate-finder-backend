@@ -665,6 +665,7 @@ class ChatKeyResponse(BaseModel):
     user_id: str
     public_key: str
     key_version: int
+    device_keys: dict[str, str] = Field(default_factory=dict)
     updated_at: datetime
 
 

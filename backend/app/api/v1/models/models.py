@@ -528,6 +528,9 @@ class ChatKey(Base):
         String(36), ForeignKey("users.id", ondelete="CASCADE"), unique=True, nullable=False
     )
     public_key: Mapped[str] = mapped_column(Text, nullable=False)  # PEM/JWK encoded
+    device_keys: Mapped[dict[str, str]] = mapped_column(
+        JSONB, default=dict, server_default=text("'{}'::jsonb"), nullable=False
+    )
     key_version: Mapped[int] = mapped_column(Integer, default=1, nullable=False)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
